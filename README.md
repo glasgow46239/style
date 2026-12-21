@@ -10,7 +10,7 @@ Edit **`tokens.json`** for colours and type (and `be-map.css` for map panels). O
 
 | File | Used by |
 |---|---|
-| `be.css` | CSS custom properties (`--be-lab`, `--be-lab-text`, `--be-font`…) plus `be-c-*` / `be-bg-*` classes |
+| `be.css` | CSS custom properties (`--be-lab`, `--be-lab-text`, `--be-lab-on`, `--be-font`…) plus `be-c-*` / `be-bg-*` classes |
 | `be.js`  | `window.BE` — `BE.setResult(panel, win, prev)`, `BE.fill('Lib Dem')`, `BE.text('ldem')`, `BE.name('grn','analysis')`, `BE.signal('negative')` |
 | `be-map.css` | Hand-written. Shared map results/history panels (le2026, learchive, Britain Predicts) |
 | `index.html` | The style guide page (reads `be.js`, so it always matches) |
@@ -46,3 +46,9 @@ Wordmark and badge (text outlined, set in Archivo):
 | `logo/icon.svg` / `icon-colour.svg` | The square alone: favicons and avatars. |
 
 Each wordmark and badge also has a `-ben-walker` version for broadcast and the Substack, and every file has a transparent PNG in `logo/png/`. The colour cross only appears inside a white square or on its own; never small in a black square. `tools/make_logos.py` rebuilds the SVGs (needs static Archivo instances and Playwright's Chromium).
+
+## Text on a party colour
+
+Type set on a party fill (tiles, chips, labels) uses `--be-<party>-on` in CSS or `BE.on('ldem')` in scripts.
+It is white, or the ink (#1A1A1A) wherever the ink reads better: today that is Lib Dem, Reform, Green,
+SNP, Others and Independent. build.py works it out from each fill, so a colour change keeps it right.

@@ -19,6 +19,32 @@ HEADER = (
 )
 
 
+def _lum(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def on_colour(fill):
+    """Text colour for type set ON a fill (tiles, chips, labels): white or the ink, whichever
+    has the higher contrast. Light colours (Lib Dem, Reform, Green, SNP, Others) get dark text."""
+    ink = T["neutrals"]["light"]["ink"]
+    L = _lum(fill)
+    white = 1.05 / (L + 0.05)
+    dark = (L + 0.05) / (_lum(ink) + 0.05)
+    return "#FFFFFF" if white >= dark else ink
+
+
+def with_on(d):
+    """Add on / onDark to every colour entry (parties, secondary parties, signal)."""
+    out = {}
+    for k, v in d.items():
+        if isinstance(v, dict) and "fill" in v:
+            v = dict(v, on=on_colour(v["fill"]), onDark=on_colour(v["fillDark"]))
+        out[k] = v
+    return out
+
+
 def clean(d):
     """Drop $comment keys."""
     if isinstance(d, dict):
@@ -30,11 +56,11 @@ def css():
     light, dark = [], []
     allp = {**clean(T["parties"]), **clean(T["secondaryParties"])}
     for key, p in allp.items():
-        light += [f"  --be-{key}: {p['fill']};", f"  --be-{key}-text: {p['text']};"]
-        dark += [f"  --be-{key}: {p['fillDark']};", f"  --be-{key}-text: {p['textDark']};"]
+        light += [f"  --be-{key}: {p['fill']};", f"  --be-{key}-text: {p['text']};", f"  --be-{key}-on: {on_colour(p['fill'])};"]
+        dark += [f"  --be-{key}: {p['fillDark']};", f"  --be-{key}-text: {p['textDark']};", f"  --be-{key}-on: {on_colour(p['fillDark'])};"]
     for key, s in clean(T["signal"]).items():
-        light += [f"  --be-{key}: {s['fill']};", f"  --be-{key}-text: {s['text']};"]
-        dark += [f"  --be-{key}: {s['fillDark']};", f"  --be-{key}-text: {s['textDark']};"]
+        light += [f"  --be-{key}: {s['fill']};", f"  --be-{key}-text: {s['text']};", f"  --be-{key}-on: {on_colour(s['fill'])};"]
+        dark += [f"  --be-{key}: {s['fillDark']};", f"  --be-{key}-text: {s['textDark']};", f"  --be-{key}-on: {on_colour(s['fillDark'])};"]
     for mode, out in (("light", light), ("dark", dark)):
         for k, v in T["neutrals"][mode].items():
             name = "".join("-" + c.lower() if c.isupper() else c for c in k)
@@ -122,6 +148,7 @@ JS_RUNTIME = r"""
   function pick(entry, kind, opt) {
     if (!entry) return null;
     var d = isDark(opt);
+    if (kind === 'on') return d ? entry.onDark : entry.on;
     return kind === 'text' ? (d ? entry.textDark : entry.text) : (d ? entry.fillDark : entry.fill);
   }
 
@@ -135,6 +162,8 @@ JS_RUNTIME = r"""
     fill: function (k, opt) { return pick(ALL[key(k)] || sig(k), 'fill', opt); },
     /** Colour for party-coloured text (passes 4.5:1 on the background). */
     text: function (k, opt) { return pick(ALL[key(k)] || sig(k), 'text', opt); },
+    /** Text colour for type set on the party's fill (tiles, chips): white, or the ink on light colours. */
+    on: function (k, opt) { return pick(ALL[key(k)] || sig(k), 'on', opt); },
     /** Party name in one of the three house forms: 'general' | 'analysis' | 'short'. */
     name: function (k, form) { var p = ALL[key(k)]; return p ? p.names[FORMS[form || 'general']] : k; },
     /** Map of the caller's own keys to fills: BE.colours(['con','lab']) -> {con:'#..', lab:'#..'} */
@@ -233,7 +262,10 @@ JS_RUNTIME = r"""
 
 
 def js():
-    tok = json.dumps(clean(T), separators=(",", ":"))
+    t = clean(T)
+    for group in ("parties", "secondaryParties", "signal"):
+        t[group] = with_on(t[group])
+    tok = json.dumps(t, separators=(",", ":"))
     return HEADER + JS_RUNTIME.replace("__TOKENS__", tok).lstrip("\n")
 
 
