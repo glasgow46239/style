@@ -5,7 +5,7 @@ The Britain Elects style guide, served at glasgow46239.github.io/style/ to every
 ## Where things are
 - `tokens.json`: **the single source**: party colours (fill, text, fillDark, textDark), positive/negative, neutrals, type, name forms, logo colours. Bump `version` when you change it.
 - `build.py` turns it into `be.css` (custom properties: `--be-lab`, `--be-lab-text`, `--be-lab-on`...) and `be.js` (`BE.fill`, `BE.text`, `BE.on`, `BE.name`, `BE.signal`, `BE.neutral`). The Build workflow runs it on push; run it locally before a PR so the diff shows the result.
-- `logo/`: wordmark (Archivo condensed caps beside the boxed cross), badge, icon, mono variants.
+- `logo/`: wordmark (Special Gothic condensed caps beside the boxed cross), badge, icon, mono variants.
 - `be-map.css`, `be-basemap.js`: shared map styling for britainpredicts, learchive and le2026.
 
 ## Rules that bite
