@@ -74,6 +74,12 @@ def css():
         f"  --be-font-mono: {ty['familyMono']};",
         f"  --be-font-figures: {ty['familyFigures']};",
         f"  --be-heading-tracking: {ty['headingTracking']};",
+        f"  --be-font-headline: {ty['headline']['family']};",
+        f"  --be-headline-weight: {ty['headline']['weight']};",
+        f"  --be-headline-width: {ty['headline']['width']};",
+        f"  --be-headline-width-small: {ty['headline']['widthSmall']};",
+        f"  --be-headline-tracking: {ty['headline']['tracking']};",
+        f"  --be-headline-word-spacing: {ty['headline']['wordSpacing']};",
         f"  --be-weight-semibold: {ty['weights']['semibold']};",
         f"  --be-weight-regular: {ty['weights']['regular']};",
         f"  --be-weight-bold: {ty['weights']['bold']};",
@@ -108,6 +114,8 @@ def css():
         + ".be h1,.be h2,.be h3{font-weight:var(--be-weight-bold);line-height:var(--be-lh-tight);letter-spacing:var(--be-heading-tracking);margin:0 0 .5em}\n"
         + ".be h1{font-size:var(--be-size-h1)}.be h2{font-size:var(--be-size-h2)}\n"
         + ".be .be-display{font-size:var(--be-size-display);font-weight:var(--be-weight-bold);line-height:var(--be-lh-tight);letter-spacing:var(--be-heading-tracking)}\n"
+        + ".be-headline{font-family:var(--be-font-headline);font-weight:var(--be-headline-weight);font-stretch:var(--be-headline-width);"
+          "letter-spacing:var(--be-headline-tracking);word-spacing:var(--be-headline-word-spacing);line-height:var(--be-lh-tight)}\n"
         + ".be .be-figures,.be td.be-num{font-family:var(--be-font-figures);font-variant-numeric:tabular-nums}\n"
         + ".be small,.be .be-small{font-size:var(--be-size-small)}\n"
         + ".be .be-caption{font-size:var(--be-size-caption);color:var(--be-ink-muted)}\n"
@@ -176,6 +184,7 @@ JS_RUNTIME = r"""
     neutral: function (name, opt) { return T.neutrals[isDark(opt) ? 'dark' : 'light'][name]; },
     logo: function (opt) { return T.logo[isDark(opt) ? 'dark' : 'light']; },
     font: T.type.family,
+    fontHeadline: T.type.headline.family,
     fontFigures: T.type.familyFigures,
     isDark: isDark,
     /**

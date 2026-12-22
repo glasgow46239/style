@@ -1,8 +1,10 @@
 """Build the Britain Elects wordmark and badge lockups as outlined SVGs (text converted to paths).
 
 Usage: python3 make_logos.py <fonts_dir> <out_dir>
-fonts_dir holds static Archivo instances: cond800.ttf (wdth 62, wght 800), reg300.ttf (wdth 100, wght 300),
-reg800.ttf (wdth 100, wght 800), wide800.ttf (wdth 125, wght 800).
+fonts_dir holds static Special Gothic instances: main.ttf (wdth 80, wght 700: BRITAIN ELECTS),
+with.ttf (wdth 100, wght 400: WITH), wide.ttf (wdth 125, wght 700: BEN WALKER). Cut them from the variable
+font (Google Fonts, Open Font License) with fontTools.varLib.instancer.
+Also writes a transparent PNG of each file to <out_dir>/png (2400px wide, icons 1024px).
 Kerned glyph positions come from Chromium (Playwright); outlines come from fontTools.
 """
 import json, os, sys
@@ -14,9 +16,9 @@ from playwright.sync_api import sync_playwright
 
 FONTS_DIR, OUT = sys.argv[1], sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
-FONT_FILES = {k: os.path.join(FONTS_DIR, k + '.ttf') for k in ('cond800', 'reg300', 'reg800', 'wide800')}
+FONT_FILES = {k: os.path.join(FONTS_DIR, k + '.ttf') for k in ('main', 'with', 'wide')}
 FONTS = {k: TTFont(v) for k, v in FONT_FILES.items()}
-CAP = FONTS['cond800']['OS/2'].sCapHeight / FONTS['cond800']['head'].unitsPerEm  # 0.686
+CAP = FONTS['main']['OS/2'].sCapHeight / FONTS['main']['head'].unitsPerEm  # 0.71
 
 # Brand colours (tokens.json "logo")
 LOGO_LIGHT = ['#05718F', '#D34C4C', '#777777', '#EBB82F']  # top, left, right, bottom
@@ -30,12 +32,12 @@ CROSS = [  # chevrons in a 607-unit square starting at (196, 196)
 
 # ---- kerned positions from Chromium -------------------------------------------------------
 RUNS = {
-    'main': ('cond800', 'BRITAIN ELECTS', 0.01),
-    'with': ('reg300', 'WITH', 0.02),
-    'ben': ('wide800', 'BEN', 0.0),
-    'walker': ('wide800', 'WALKER', 0.0),
-    'britain': ('reg800', 'BRITAIN', -0.01),
-    'elects': ('reg800', 'ELECTS', -0.01),
+    'main': ('main', 'BRITAIN ELECTS', 0.01),
+    'with': ('with', 'WITH', 0.02),
+    'ben': ('wide', 'BEN', 0.0),
+    'walker': ('wide', 'WALKER', 0.0),
+    'britain': ('main', 'BRITAIN', -0.01),
+    'elects': ('main', 'ELECTS', -0.01),
 }
 
 def measure():
@@ -124,14 +126,15 @@ def subline(x, baseline, size, width, fill):
         cx += w + gap
     return ''.join(out), gap
 
-def doc(w, h, body, title, display_h):
-    pad = 0
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %.0f %.0f" width="%.0f" height="%.0f" role="img" aria-label="%s"><title>%s</title>%s</svg>\n'
-            % (w, h, display_h * w / h, display_h, title, title, body))
+def doc(w, h, body, title, display_h, pad=12):
+    """pad: room above and below so the round letters (C, S), which overshoot the capitals, aren't clipped."""
+    full = h + 2 * pad
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 %.0f %.0f %.0f" width="%.0f" height="%.0f" role="img" aria-label="%s"><title>%s</title>%s</svg>\n'
+            % (-pad, w, full, display_h * w / full, display_h, title, title, body))
 
 # ---- A: condensed wordmark ----------------------------------------------------------------
 F = 1000.0                       # main line font size (units)
-CAPH = CAP * F                   # 686
+CAPH = CAP * F                   # 710
 GAP_P = 14 / 72.0 * F            # mark to name, one line
 GAP_E = 16 / 72.0 * F            # mark to name, with Ben Walker
 SUB_F = 35 / 72.0 * F            # sub-line font size
@@ -171,7 +174,7 @@ def badge(style, ink, ben):
     return doc(W, C_SQ + C_SUBGAP + sub_cap, body + sub, 'Britain Elects with Ben Walker', 84)
 
 def icon(style, name):
-    return doc(C_SQ, C_SQ, mark(0, 0, C_SQ, style), name, 64)
+    return doc(C_SQ, C_SQ, mark(0, 0, C_SQ, style), name, 64, pad=0)
 
 BOX_LIGHT = ('boxed', INK_LIGHT, ['#FFFFFF'] * 4, 0.70)       # white cross in a black square: light backgrounds
 BOX_DARK = ('boxed', '#FFFFFF', LOGO_LIGHT, 0.70)            # colour cross in a white square: dark backgrounds
@@ -197,3 +200,18 @@ FILES = {
 for name, svg in FILES.items():
     open(os.path.join(OUT, name), 'w').write(svg)
     print(name, len(svg))
+
+# ---- PNGs: drawn from the SVG source itself, and checked, so a missing file can't be saved as a picture ----
+os.makedirs(os.path.join(OUT, 'png'), exist_ok=True)
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for name, svg in FILES.items():
+        _, _, w, h = map(float, svg.split('viewBox="')[1].split('"')[0].split())
+        W = 1024 if name.startswith('icon') else 2400
+        H = round(W * h / w)
+        pg = b.new_page(viewport={'width': W, 'height': H})
+        pg.set_content('<style>body{margin:0}svg{display:block;width:%dpx;height:%dpx}</style>%s' % (W, H, svg))
+        assert pg.locator('svg path, svg polygon').count() > 0, name
+        pg.screenshot(path=os.path.join(OUT, 'png', name.replace('.svg', '.png')), omit_background=True)
+        pg.close()
+    b.close()
